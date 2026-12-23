@@ -36,10 +36,7 @@ spec:
             - name: NACOS_USER
               value: "nacos"
             - name: NACOS_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: nacos-credentials
-                  key: password
+              value: "zaq1@WSX"
             - name: NACOS_NAMESPACE
               value: "PROD_H160"
             - name: PROFILE
