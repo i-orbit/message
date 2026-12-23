@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="001-create-message" author="inmaytide">
+        <createTable tableName="message" remarks="Messages">
+            <column name="id" type="varchar(32)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="varchar(32)"/>
+            <column name="title" type="varchar(255)"/>
+            <column name="content" type="longtext"/>
+            <column name="business" type="varchar(128)"/>
+            <column name="url" type="varchar(2048)"/>
+            <column name="created_by" type="varchar(32)"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="varchar(32)"/>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="001-create-message-recipient" author="inmaytide">
+        <createTable tableName="message_recipient" remarks="Message recipients and delivery status">
+            <column name="id" type="varchar(32)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="message_id" type="varchar(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recipient" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="send_mode" type="varchar(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="send_status" type="varchar(16)" defaultValue="PENDING">
+                <constraints nullable="false"/>
+            </column>
+            <column name="send_status_time" type="timestamp"/>
+            <column name="read_status" type="varchar(16)" defaultValue="UNREAD">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read_status_time" type="timestamp"/>
+            <column name="failure_count" type="decimal(19,0)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="failure_reason" type="text"/>
+        </createTable>
+        <createIndex tableName="message_recipient" indexName="idx_message_recipient_message">
+            <column name="message_id"/>
+        </createIndex>
+        <createIndex tableName="message_recipient" indexName="idx_message_recipient_inbox">
+            <column name="recipient"/>
+            <column name="send_mode"/>
+            <column name="read_status"/>
+        </createIndex>
+        <createIndex tableName="message_recipient" indexName="idx_message_recipient_delivery">
+            <column name="send_mode"/>
+            <column name="send_status"/>
+            <column name="failure_count"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

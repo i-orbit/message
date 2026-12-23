@@ -1,32 +1,29 @@
 package com.inmaytide.orbit.message.configuration;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
 /**
  * @author inmaytide
  * @since 2023/5/6
  */
-public enum ErrorCode implements com.inmaytide.exception.web.domain.ErrorCode {
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode implements com.inmaytide.orbit.framework.core.exception.ErrorCode {
 
-    E_0x00200001("0x00200001", "消息接人不能为空"),
+    MESSAGE_RECIPIENTS_NOT_EMPTY(HttpStatus.BAD_REQUEST, "message_recipients_not_empty", "消息接收列表不能为空"),
 
-    E_0x00200002("0x00200002", "消息接人用户信息未配置邮箱地址"),
+    MESSAGE_RECIPIENT_EMAIL_NOT_CONFIGURED(HttpStatus.BAD_REQUEST, "message_recipient_email_not_configured", "消息接收人未配置有效邮箱地址"),
+
+    MESSAGE_DISPATCH_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "message_dispatch_error", "消息发送失败, 请联系管理员查看详细日志信息")
     ;
 
-    private final String value;
+    private final HttpStatus httpStatus;
+
+    private final String code;
 
     private final String description;
 
-    ErrorCode(String value, String description) {
-        this.value = value;
-        this.description = description;
-    }
 
-    @Override
-    public String value() {
-        return this.value;
-    }
-
-    @Override
-    public String description() {
-        return this.description;
-    }
 }

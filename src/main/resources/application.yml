@@ -1,0 +1,105 @@
+spring:
+  application:
+    name: message
+  profiles:
+    active: dev
+  cloud:
+    compatibility-verifier:
+      enabled: false
+    nacos:
+      config:
+        server-addr: 192.168.26.160:30848
+        username: nacos
+        password: ${NACOS_PASSWORD}
+        namespace: DEV_H160
+        file-extension: yml
+  config:
+    import:
+      - nacos:datasource.yml
+      - nacos:kafka.yml
+      - nacos:security.yml
+  kafka:
+    bootstrap-servers: ${kafka.bootstrap-servers}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  datasource:
+    url: jdbc:mysql://${datasource.mysql.host}:${datasource.mysql.port}/${spring.application.name}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    username: ${datasource.mysql.username}
+    password: ${datasource.mysql.password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+  data:
+    redis:
+      host: ${datasource.redis.host}
+      port: ${datasource.redis.port}
+      password: ${datasource.redis.password}
+      database: 0
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+  mail:
+    host: smtp.example.com
+    port: 587
+    username: notification@example.com
+    password: ${MAIL_PASSWORD}
+    protocol: smtp
+    default-encoding: UTF-8
+    test-connection: false
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.inmaytide.orbit.message.domain
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+server:
+  port: 30704
+
+logging:
+  level:
+    ROOT: info
+    com.inmaytide.orbit: debug
+  pattern:
+    dateformat: yyyy-MM-dd HH:mm:ss.SSS
+
+application:
+  file-reference:
+    enabled: false
+  scheduler:
+    persist: true
+    clustered: true
+    initialize-schema: true
+    scan-packages:
+      - com.inmaytide.orbit.message.timer
+    datasource:
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      url: jdbc:mysql://${datasource.mysql.host}:${datasource.mysql.port}/scheduler?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+      username: ${datasource.mysql.username}
+      password: ${datasource.mysql.password}

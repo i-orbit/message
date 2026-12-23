@@ -1,12 +1,15 @@
-package com.inmaytide.orbit.message.service.dto;
+package com.inmaytide.orbit.message.domain;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.inmaytide.orbit.commons.constants.MessageSendingMode;
-import com.inmaytide.orbit.commons.domain.dto.params.Pageable;
-import com.inmaytide.orbit.commons.security.SecurityUtils;
-import com.inmaytide.orbit.commons.utils.CommonUtils;
-import com.inmaytide.orbit.message.domain.Message;
+import com.inmaytide.orbit.framework.core.domain.dto.PageQuery;
+import com.inmaytide.orbit.framework.core.enums.MessageSendMode;
+import com.inmaytide.orbit.framework.core.exception.ProblemDetailsException;
+import com.inmaytide.orbit.framework.core.utils.MoreStrings;
+import com.inmaytide.orbit.framework.security.SecurityUtils;
+import com.inmaytide.orbit.framework.security.configuration.SecurityErrorCode;
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
@@ -21,8 +24,10 @@ import java.util.stream.IntStream;
  * @author inmaytide
  * @since 2024/3/13
  */
+@Data
 @Schema(title = "我的消息分页查询")
-public class MyMessagePagingQuery extends Pageable<Message> {
+@EqualsAndHashCode(callSuper = true)
+public class MyMessagePagingQuery extends PageQuery {
 
     @Schema(title = "按创建时间查询-时间范围开始时间")
     private Instant start;
@@ -36,60 +41,36 @@ public class MyMessagePagingQuery extends Pageable<Message> {
     @Schema(title = "阅读状态")
     private String readingStatuses;
 
-    public Instant getStart() {
-        return start;
-    }
-
-    public void setStart(Instant start) {
-        this.start = start;
-    }
-
-    public Instant getEnd() {
-        return end;
-    }
-
-    public void setEnd(Instant end) {
-        this.end = end;
-    }
-
     public List<String> getBusinesses() {
         if (StringUtils.isBlank(businesses)) {
             return Collections.emptyList();
         }
-        return CommonUtils.splitByCommas(businesses);
+        return MoreStrings.splitByCommas(businesses);
     }
 
-    public void setBusinesses(String businesses) {
-        this.businesses = businesses;
-    }
 
     public List<String> getReadingStatuses() {
         if (StringUtils.isBlank(readingStatuses)) {
             return Collections.emptyList();
         }
-        return CommonUtils.splitByCommas(readingStatuses);
+        return MoreStrings.splitByCommas(readingStatuses);
     }
 
-    public void setReadingStatuses(String readingStatuses) {
-        this.readingStatuses = readingStatuses;
-    }
-
-    @Override
     public LambdaQueryWrapper<Message> toWrapper() {
         LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
-        wrapper.and(StringUtils.isNotBlank(getQueryName()), w -> w.like(Message::getTitle, getQueryName()).or().like(Message::getContent, getQueryName()));
-        wrapper.ge(getStart() != null, Message::getCreatedTime, getStart());
-        wrapper.le(getEnd() != null, Message::getCreatedTime, getEnd());
+        wrapper.and(StringUtils.isNotBlank(getKeywords()), w -> w.like(Message::getTitle, getKeywords()).or().like(Message::getContent, getKeywords()));
+        wrapper.ge(getStart() != null, Message::getCreatedAt, getStart());
+        wrapper.le(getEnd() != null, Message::getCreatedAt, getEnd());
         wrapper.in(CollectionUtils.isNotEmpty(getBusinesses()), Message::getBusiness, getBusinesses());
         addSubQuery(wrapper);
         return wrapper;
     }
 
     private void addSubQuery(LambdaQueryWrapper<Message> wrapper) {
-        String subSQL = "id in (select message_id from message_receiver where sending_mode = {0} and receiver = {1} %s)";
+        String subSQL = "id in (select message_id from message_recipient where sending_mode = {0} and recipient = {1} %s)";
         List<Object> values = new ArrayList<>();
-        values.add(MessageSendingMode.SYSTEM.name());
-        values.add(SecurityUtils.getAuthorizedUserId());
+        values.add(MessageSendMode.SYSTEM.name());
+        values.add(SecurityUtils.getCurrentAuthenticatedUserId().orElseThrow(() -> new ProblemDetailsException(SecurityErrorCode.AUTHENTICATION_REQUIRED)));
         String condition = "";
         if (CollectionUtils.isNotEmpty(getReadingStatuses())) {
             String params = IntStream.range(2, getReadingStatuses().size() + 2).mapToObj("{%d}"::formatted).collect(Collectors.joining(","));

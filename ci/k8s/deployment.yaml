@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: message
+  namespace: orbit
+  labels:
+    app: message
+spec:
+  replicas: 1
+  revisionHistoryLimit: 0
+  selector:
+    matchLabels:
+      app: message
+  template:
+    metadata:
+      labels:
+        app: message
+    spec:
+      imagePullSecrets:
+        - name: harbor-secret
+
+      containers:
+        - name: message
+          image: 192.168.26.180/orbit/message:placeholder
+          imagePullPolicy: Always
+
+          ports:
+            - name: http
+              containerPort: 30704
+              protocol: TCP
+          env:
+            - name: TZ
+              value: Asia/Shanghai
+            - name: NACOS_SERVER
+              value: "nacos.orbit.svc.cluster.local:8848"
+            - name: NACOS_USER
+              value: "nacos"
+            - name: NACOS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-credentials
+                  key: password
+            - name: NACOS_NAMESPACE
+              value: "PROD_H160"
+            - name: PROFILE
+              value: "prod"
+            - name: JVM_OPTS
+              value: "-Xms512m -Xmx1024m"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3

@@ -1,24 +1,20 @@
 package com.inmaytide.orbit.message.service.impl;
 
-import com.inmaytide.orbit.commons.constants.Constants;
-import com.inmaytide.orbit.commons.constants.MessageSendingMode;
-import com.inmaytide.orbit.commons.constants.MessageSendingStatus;
-import com.inmaytide.orbit.commons.domain.FileMetadata;
-import com.inmaytide.orbit.commons.service.core.SystemPropertyService;
-import com.inmaytide.orbit.commons.service.uaa.UserService;
+import com.inmaytide.orbit.framework.clients.module.core.api.SystemPropertyService;
+import com.inmaytide.orbit.framework.clients.module.iam.api.UserService;
+import com.inmaytide.orbit.framework.core.constants.SystemPropertyKeys;
+import com.inmaytide.orbit.framework.core.enums.MessageSendMode;
 import com.inmaytide.orbit.message.configuration.ErrorCode;
-import com.inmaytide.orbit.message.domain.MessageReceiver;
-import com.inmaytide.orbit.message.service.ExternalMessageSender;
-import com.inmaytide.orbit.message.service.ReceiverService;
-import com.inmaytide.orbit.message.service.dto.MessageVO;
+import com.inmaytide.orbit.message.domain.MessageDispatchDTO;
+import com.inmaytide.orbit.message.domain.MessageRecipient;
+import com.inmaytide.orbit.message.service.MessageSender;
+import com.inmaytide.orbit.message.service.RecipientService;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMultipart;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.javamail.MimeMessagePreparator;
@@ -26,104 +22,77 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * @author inmaytide
  * @since 2024/3/4
  */
+@Slf4j
 @Component
-public class MailMessageSender implements ExternalMessageSender {
-
-    private final Logger log = LoggerFactory.getLogger(MailMessageSender.class);
+@RequiredArgsConstructor
+public class MailMessageSender implements MessageSender {
 
     private final JavaMailSender mailSender;
 
     private final UserService userService;
 
-    private final ReceiverService receiverService;
+    private final RecipientService recipientService;
 
-    private final String form;
+    private final SystemPropertyService propertyService;
 
-    private final SystemPropertyService systemPropertyService;
-
-    public MailMessageSender(JavaMailSender mailSender, UserService userService, ReceiverService receiverService, @Value("${spring.mail.username}") String form, SystemPropertyService systemPropertyService) {
-        this.mailSender = mailSender;
-        this.userService = userService;
-        this.receiverService = receiverService;
-        this.form = form;
-        this.systemPropertyService = systemPropertyService;
+    @Override
+    public boolean support(MessageSendMode sendingMode) {
+        return sendingMode == MessageSendMode.EMAIL;
     }
 
     @Override
-    public void send(MessageVO message) {
-        // 消息为空或消息接收人为空
-        if (message == null || CollectionUtils.isEmpty(message.getReceivers())) {
-            log.warn("邮件消息{id = {}}为NULL或消息没有包含任何接收人信息", message == null ? "NULL" : message.getId());
+    public RecipientService getRecipientService() {
+        return recipientService;
+    }
+
+
+    @Override
+    public void send(List<MessageDispatchDTO> messages) {
+        if (CollectionUtils.isEmpty(messages)) {
+            log.warn("No messages available for dispatch.");
             return;
         }
-        // 消息接收人中不包含需要发送邮件的接收人信息
-        List<Long> receivers = message.getReceivers().stream().filter(e -> e.getSendingMode() == MessageSendingMode.MAIL).map(MessageReceiver::getReceiver).toList();
-        if (CollectionUtils.isEmpty(receivers)) {
-            log.warn("邮件消息{id = {}}接收人中不包含需要发送邮件的接收人信息", message.getId());
+        List<String> recipients = messages.stream().map(MessageDispatchDTO::getRecipient).filter(Objects::nonNull).map(MessageRecipient::getRecipient).filter(StringUtils::isNotBlank).toList();
+        Map<String, String> userEmails = userService.findEmailsByIds(recipients);
+        messages.stream().peek(e -> e.setTargetEmail(userEmails.get(e.getRecipient().getRecipient()))).forEach(this::send);
+    }
+
+    @Override
+    public void send(MessageDispatchDTO message) {
+        Objects.requireNonNull(message);
+        Objects.requireNonNull(message.getRecipient());
+        String recipient = message.getRecipient().getRecipient();
+        String targetEmail = message.getTargetEmail();
+        if (StringUtils.isBlank(targetEmail)) {
+            targetEmail = userService.findEmailsByIds(List.of(recipient)).get(recipient);
+        }
+        if (StringUtils.isBlank(targetEmail)) {
+            onSendFailure(message.getRecipient(), ErrorCode.MESSAGE_RECIPIENT_EMAIL_NOT_CONFIGURED);
             return;
         }
-        // 验证消息接收人中邮件信息的配置情况
-        Map<Long, String> emailAddresses = userService.findEmailsByIds(receivers);
-        List<MessageReceiver> failedReceivers = message.getReceivers().stream()
-                .filter(e -> e.getSendingMode() == MessageSendingMode.MAIL)
-                .filter(e -> StringUtils.isBlank(emailAddresses.get(e.getReceiver())))
-                .peek(e -> onSendFailed(e, ErrorCode.E_0x00200002.value()))
-                .toList();
-        // 保存因用户信息邮件地址未配置导致的消息发送失败信息
-        if (!failedReceivers.isEmpty()) {
-            failedReceivers.forEach(receiverService::update);
-        }
-        if (MapUtils.isEmpty(emailAddresses)) {
-            log.warn("邮件消息{id = {}}接收人中没有用户信息中配置有邮箱地址", message.getId());
-            return;
-        }
-        List<MessageReceiver> sendableReceivers = message.getReceivers().stream()
-                .filter(e -> e.getSendingMode() == MessageSendingMode.MAIL)
-                .filter(e -> StringUtils.isNotBlank(emailAddresses.get(e.getReceiver())))
-                .toList();
         try {
-            mailSender.send(createMailMessage(message, emailAddresses.values()));
-            sendableReceivers.forEach(this::onSendSucceed);
+            mailSender.send(createMailMessage(message, targetEmail));
+            onSendSuccess(message.getRecipient());
         } catch (Exception e) {
             log.error("邮件消息{id = {}}发送失败, Cause by: ", message.getId(), e);
-            sendableReceivers.forEach(r -> onSendFailed(r, "消息发送失败，请查看详细日志"));
-        }
-        if (!sendableReceivers.isEmpty()) {
-            sendableReceivers.forEach(receiverService::update);
+            onSendFailure(message.getRecipient(), ErrorCode.MESSAGE_DISPATCH_ERROR);
         }
     }
 
-    @Override
-    public void send(List<MessageVO> messages) {
-        if (CollectionUtils.isEmpty(messages)) {
-            log.warn("需要发送的消息列表为空");
-            return;
-        }
-        messages.forEach(this::send);
-    }
-
-    @Override
-    public boolean support(MessageSendingMode sendingMode) {
-        return sendingMode == MessageSendingMode.MAIL;
-    }
-
-    private MimeMessagePreparator createMailMessage(MessageVO message, Collection<String> receivers) {
+    private MimeMessagePreparator createMailMessage(MessageDispatchDTO message, String targetEmail) {
         return m -> {
             MimeMessageHelper helper = new MimeMessageHelper(m, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(form);
-            helper.setTo(receivers.toArray(String[]::new));
-            helper.setSubject(systemPropertyService.getValue(1L, Constants.SystemPropertyKeys.SYSTEM_NAME).orElse(StringUtils.EMPTY) + "-" + message.getTitle());
+            helper.setTo(targetEmail);
+            helper.setSubject(propertyService.getValue(message.getTenantId(), SystemPropertyKeys.SYSTEM_SHOW_NAME).orElse(StringUtils.EMPTY) + "-" + message.getTitle());
 
 
             MimeMultipart multipart = new MimeMultipart("related");
@@ -133,7 +102,7 @@ public class MailMessageSender implements ExternalMessageSender {
             multipart.addBodyPart(body);
 
             if (CollectionUtils.isNotEmpty(message.getAttachments())) {
-                for (FileMetadata metadata : message.getAttachments()) {
+                for (String fileId : message.getAttachments()) {
                     MimeBodyPart attachPart = new MimeBodyPart();
                     try {
                         attachPart.attachFile(new File("/Users/inmaytide/Downloads/你啊活动佛为哦人家.txt"));
@@ -146,18 +115,5 @@ public class MailMessageSender implements ExternalMessageSender {
             m.setContent(multipart);
         };
     }
-
-    private void onSendSucceed(MessageReceiver receiver) {
-        receiver.setSendingStatus(MessageSendingStatus.SUCCEED);
-        receiver.setSendingStatusTime(Instant.now());
-    }
-
-    private void onSendFailed(MessageReceiver receiver, String failedReason) {
-        receiver.setSendingStatus(MessageSendingStatus.FAILED);
-        receiver.setSendingStatusTime(Instant.now());
-        receiver.setFailedCount(receiver.getFailedCount().add(BigDecimal.ONE));
-        receiver.setFailedReason(failedReason);
-    }
-
 
 }

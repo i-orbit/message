@@ -1,11 +1,10 @@
-package com.inmaytide.orbit.message.api;
+package com.inmaytide.orbit.message.controller;
 
-import com.inmaytide.orbit.commons.domain.dto.params.Pageable;
-import com.inmaytide.orbit.commons.domain.dto.result.PageResult;
+import com.inmaytide.orbit.framework.core.domain.dto.PageResult;
 import com.inmaytide.orbit.message.domain.Message;
 import com.inmaytide.orbit.message.service.MessageService;
-import com.inmaytide.orbit.message.service.dto.MessageVO;
-import com.inmaytide.orbit.message.service.dto.MyMessagePagingQuery;
+import com.inmaytide.orbit.message.domain.MessageCreateRequest;
+import com.inmaytide.orbit.message.domain.MyMessagePagingQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
@@ -17,17 +16,17 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @Tag(name = "系统消息")
 @RequestMapping("/api/messages")
-public class MessageResource {
+public class MessageController {
 
     private final MessageService service;
 
-    public MessageResource(MessageService service) {
+    public MessageController(MessageService service) {
         this.service = service;
     }
 
     @PostMapping
     @Operation(summary = "创建消息")
-    public void create(MessageVO message) {
+    public void create(MessageCreateRequest message) {
         service.create(message);
     }
 

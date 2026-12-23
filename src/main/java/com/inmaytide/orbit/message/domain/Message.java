@@ -1,9 +1,10 @@
 package com.inmaytide.orbit.message.domain;
 
 import com.baomidou.mybatisplus.annotation.TableField;
-import com.inmaytide.orbit.commons.domain.FileMetadata;
-import com.inmaytide.orbit.commons.domain.pattern.TombstoneEntity;
+import com.inmaytide.orbit.framework.core.domain.TombstoneEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 import java.util.List;
 
@@ -11,8 +12,12 @@ import java.util.List;
  * @author inmaytide
  * @since 2024/2/27
  */
+@Data
 @Schema(title = "系统消息")
+@EqualsAndHashCode(callSuper = true)
 public class Message extends TombstoneEntity {
+
+    private String tenantId;
 
     private String title;
 
@@ -23,45 +28,6 @@ public class Message extends TombstoneEntity {
     private String url;
 
     @TableField(exist = false)
-    private List<FileMetadata> attachments;
+    private List<String> attachments;
 
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public String getContent() {
-        return content;
-    }
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    public String getBusiness() {
-        return business;
-    }
-
-    public void setBusiness(String business) {
-        this.business = business;
-    }
-
-    public String getUrl() {
-        return url;
-    }
-
-    public void setUrl(String url) {
-        this.url = url;
-    }
-
-    public List<FileMetadata> getAttachments() {
-        return attachments;
-    }
-
-    public void setAttachments(List<FileMetadata> attachments) {
-        this.attachments = attachments;
-    }
 }
