@@ -18,6 +18,7 @@ spring:
       - nacos:datasource.yml
       - nacos:kafka.yml
       - nacos:security.yml
+      - optional:nacos:${spring.application.name}.yml
   kafka:
     bootstrap-servers: ${kafka.bootstrap-servers}
     producer:
