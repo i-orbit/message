@@ -1,31 +1,39 @@
 package com.inmaytide.orbit.message.service.impl;
 
+import com.inmaytide.orbit.framework.clients.module.core.api.FileCenter;
 import com.inmaytide.orbit.framework.clients.module.core.api.SystemPropertyService;
+import com.inmaytide.orbit.framework.clients.module.core.dto.FileMeta;
 import com.inmaytide.orbit.framework.clients.module.iam.api.UserService;
 import com.inmaytide.orbit.framework.core.constants.SystemPropertyKeys;
 import com.inmaytide.orbit.framework.core.enums.MessageSendMode;
 import com.inmaytide.orbit.message.configuration.ErrorCode;
+import com.inmaytide.orbit.message.domain.AttachmentDataSource;
 import com.inmaytide.orbit.message.domain.MessageDispatchDTO;
 import com.inmaytide.orbit.message.domain.MessageRecipient;
 import com.inmaytide.orbit.message.service.MessageSender;
 import com.inmaytide.orbit.message.service.RecipientService;
+import jakarta.activation.DataHandler;
+import jakarta.activation.DataSource;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.internet.MimeUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.javamail.MimeMessagePreparator;
 import org.springframework.stereotype.Component;
 
-import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * @author inmaytide
@@ -43,6 +51,8 @@ public class MailMessageSender implements MessageSender {
     private final RecipientService recipientService;
 
     private final SystemPropertyService propertyService;
+
+    private final FileCenter fileCenter;
 
     @Override
     public boolean support(MessageSendMode sendingMode) {
@@ -93,22 +103,22 @@ public class MailMessageSender implements MessageSender {
             MimeMessageHelper helper = new MimeMessageHelper(m, true, StandardCharsets.UTF_8.name());
             helper.setTo(targetEmail);
             helper.setSubject(propertyService.getValue(message.getTenantId(), SystemPropertyKeys.SYSTEM_SHOW_NAME).orElse(StringUtils.EMPTY) + "-" + message.getTitle());
-
-
             MimeMultipart multipart = new MimeMultipart("related");
-
             MimeBodyPart body = new MimeBodyPart();
             body.setContent(message.getContent(), "text/html;charset=utf-8");
             multipart.addBodyPart(body);
 
             if (CollectionUtils.isNotEmpty(message.getAttachments())) {
+                Map<String, FileMeta> fileMetas = fileCenter.listFileMetas(new HashSet<>(message.getAttachments())).stream().collect(Collectors.toMap(FileMeta::getId, Function.identity()));
                 for (String fileId : message.getAttachments()) {
-                    MimeBodyPart attachPart = new MimeBodyPart();
-                    try {
-                        attachPart.attachFile(new File("/Users/inmaytide/Downloads/你啊活动佛为哦人家.txt"));
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
+                    FileMeta fileMeta = fileMetas.get(fileId);
+                    if (fileMeta == null) {
+                        throw new IllegalStateException("Attachment file metadata not found: fileId=" + fileId);
                     }
+                    MimeBodyPart attachPart = new MimeBodyPart();
+                    DataSource dataSource = new AttachmentDataSource(fileMeta.getOriginalName(), MediaType.APPLICATION_OCTET_STREAM_VALUE, () -> fileCenter.getFileContent(fileId));
+                    attachPart.setDataHandler(new DataHandler(dataSource));
+                    attachPart.setFileName(MimeUtility.encodeText(fileMeta.getOriginalName(), StandardCharsets.UTF_8.name(), null));
                     multipart.addBodyPart(attachPart);
                 }
             }
