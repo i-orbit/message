@@ -13,6 +13,9 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
 
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
