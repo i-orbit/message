@@ -1,14 +1,13 @@
 package com.inmaytide.orbit.message.service.impl;
 
 import com.inmaytide.orbit.framework.core.enums.MessageSendMode;
+import com.inmaytide.orbit.message.configuration.ErrorCode;
 import com.inmaytide.orbit.message.domain.MessageDispatchDTO;
 import com.inmaytide.orbit.message.service.MessageSender;
 import com.inmaytide.orbit.message.service.RecipientService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * @author inmaytide
@@ -33,11 +32,7 @@ public class SmsMessageSender implements MessageSender {
 
     @Override
     public void send(MessageDispatchDTO message) {
-
+        onSendFailure(message.getRecipient(), ErrorCode.UNSUPPORTED_SEND_MODE);
     }
 
-    @Override
-    public void send(List<MessageDispatchDTO> messages) {
-
-    }
 }

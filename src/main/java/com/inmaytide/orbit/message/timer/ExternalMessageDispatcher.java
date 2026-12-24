@@ -1,10 +1,9 @@
 package com.inmaytide.orbit.message.timer;
 
-import com.inmaytide.orbit.framework.core.enums.MessageSendMode;
 import com.inmaytide.orbit.framework.scheduler.AbstractJob;
 import com.inmaytide.orbit.message.domain.MessageDispatchDTO;
-import com.inmaytide.orbit.message.service.MessageSender;
 import com.inmaytide.orbit.message.service.MessageService;
+import com.inmaytide.orbit.message.service.impl.MessageDispatchDelegator;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.time.StopWatch;
@@ -12,8 +11,6 @@ import org.quartz.JobExecutionContext;
 import org.slf4j.Logger;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
  * @author inmaytide
@@ -23,7 +20,7 @@ import java.util.stream.Collectors;
 public class ExternalMessageDispatcher extends AbstractJob {
 
     @Resource
-    private List<MessageSender> senders;
+    private MessageDispatchDelegator delegator;
 
     @Resource
     private MessageService messageService;
@@ -45,21 +42,7 @@ public class ExternalMessageDispatcher extends AbstractJob {
             log.warn("No messages available for dispatch");
             return;
         }
-        messageService.findDispatchableMessages()
-                .stream()
-                .collect(Collectors.groupingBy(e -> e.getRecipient().getSendMode()))
-                .forEach((sendMode, groupedMessages) -> {
-                    getMessageSender(sendMode).ifPresent(sender -> sender.send(groupedMessages));
-                });
-    }
-
-    private Optional<MessageSender> getMessageSender(MessageSendMode mode) {
-        for (MessageSender sender : senders) {
-            if (sender.support(mode)) {
-                return Optional.of(sender);
-            }
-        }
-        return Optional.empty();
+        delegator.send(messages);
     }
 
 }

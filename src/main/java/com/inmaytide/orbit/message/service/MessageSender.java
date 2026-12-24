@@ -21,7 +21,12 @@ public interface MessageSender {
 
     boolean support(MessageSendMode sendingMode);
 
-    void send(List<MessageDispatchDTO> messages);
+    default void send(List<MessageDispatchDTO> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return;
+        }
+        messages.forEach(this::send);
+    }
 
     void send(MessageDispatchDTO message);
 
