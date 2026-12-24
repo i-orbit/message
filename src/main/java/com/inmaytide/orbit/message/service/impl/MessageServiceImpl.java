@@ -21,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -52,13 +51,18 @@ public class MessageServiceImpl implements MessageService {
 
     @Override
     public PageResult<Message> pagination(MyMessagePagingQuery query) {
-        return null;
+        var page = repository.selectPage(query.<Message>toPage(),
+                query.toWrapper().orderByDesc(Message::getCreatedAt, Message::getId));
+        return PageResult.<Message>withQuery(query).total(page.getTotal()).elements(page.getRecords()).build();
     }
 
     @Override
     public List<MessageDispatchDTO> findDispatchableMessages() {
         LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
-        String subSQL = "select message_id from message_recipient where (sending_status = {0} or (sending_status = {1} and failed_count < {2}))";
+        String subSQL = """
+                id IN (SELECT message_id FROM message_recipient
+                       WHERE send_status = {0} OR (send_status = {1} AND failure_count < {2}))
+                """;
         wrapper.apply(subSQL, SendStatus.PENDING, SendStatus.FAILURE, properties.getMaximumNumberOfExternalMessageResends());
         List<Message> messages = repository.selectList(wrapper);
         if (messages.isEmpty()) {

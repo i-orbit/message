@@ -27,6 +27,10 @@ public class MessageController {
     @PostMapping
     @Operation(summary = "创建消息")
     public void create(MessageCreateRequest message) {
+        // Only trusted internal events can supply an external delivery address.
+        if (message.getRecipients() != null) {
+            message.getRecipients().forEach(recipient -> recipient.setDeliveryAddress(null));
+        }
         service.create(message);
     }
 

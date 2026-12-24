@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -43,6 +44,9 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 public class MailMessageSender implements MessageSender {
+
+    @Value("${spring.mail.username:}")
+    private String senderAddress;
 
     private final JavaMailSender mailSender;
 
@@ -71,6 +75,12 @@ public class MailMessageSender implements MessageSender {
             log.warn("No messages available for dispatch.");
             return;
         }
+        messages.stream().filter(m -> StringUtils.isNotBlank(m.getRecipient().getDeliveryAddress()))
+                .forEach(this::send);
+        messages = messages.stream().filter(m -> StringUtils.isBlank(m.getRecipient().getDeliveryAddress())).toList();
+        if (messages.isEmpty()) {
+            return;
+        }
         List<String> recipients = messages.stream().map(MessageDispatchDTO::getRecipient).filter(Objects::nonNull).map(MessageRecipient::getRecipient).filter(StringUtils::isNotBlank).toList();
         Map<String, String> userEmails = userService.findEmailsByIds(recipients);
         messages.stream().peek(e -> e.setTargetEmail(userEmails.get(e.getRecipient().getRecipient()))).forEach(this::send);
@@ -81,7 +91,7 @@ public class MailMessageSender implements MessageSender {
         Objects.requireNonNull(message);
         Objects.requireNonNull(message.getRecipient());
         String recipient = message.getRecipient().getRecipient();
-        String targetEmail = message.getTargetEmail();
+        String targetEmail = StringUtils.defaultIfBlank(message.getRecipient().getDeliveryAddress(), message.getTargetEmail());
         if (StringUtils.isBlank(targetEmail)) {
             targetEmail = userService.findEmailsByIds(List.of(recipient)).get(recipient);
         }
@@ -102,6 +112,14 @@ public class MailMessageSender implements MessageSender {
         return m -> {
             MimeMessageHelper helper = new MimeMessageHelper(m, true, StandardCharsets.UTF_8.name());
             helper.setTo(targetEmail);
+            if (message.getRecipient().getDeliveryAddress() != null) {
+                if (StringUtils.isNotBlank(senderAddress)) {
+                    helper.setFrom(senderAddress);
+                }
+                helper.setSubject(message.getTitle());
+                helper.setText(message.getContent(), false);
+                return;
+            }
             helper.setSubject(propertyService.getValue(message.getTenantId(), SystemPropertyKeys.SYSTEM_SHOW_NAME).orElse(StringUtils.EMPTY) + "-" + message.getTitle());
             MimeMultipart multipart = new MimeMultipart("related");
             MimeBodyPart body = new MimeBodyPart();

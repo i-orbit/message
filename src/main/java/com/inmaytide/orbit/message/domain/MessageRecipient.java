@@ -22,6 +22,8 @@ public class MessageRecipient extends Entity {
 
     private String recipient;
 
+    private String deliveryAddress;
+
     private MessageSendMode sendMode;
 
     private SendStatus sendStatus;

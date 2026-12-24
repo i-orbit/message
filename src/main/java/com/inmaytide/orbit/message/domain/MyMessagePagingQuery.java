@@ -62,19 +62,20 @@ public class MyMessagePagingQuery extends PageQuery {
         wrapper.ge(getStart() != null, Message::getCreatedAt, getStart());
         wrapper.le(getEnd() != null, Message::getCreatedAt, getEnd());
         wrapper.in(CollectionUtils.isNotEmpty(getBusinesses()), Message::getBusiness, getBusinesses());
+        SecurityUtils.getCurrentTenantId().ifPresent(id -> wrapper.eq(Message::getTenantId, id));
         addSubQuery(wrapper);
         return wrapper;
     }
 
     private void addSubQuery(LambdaQueryWrapper<Message> wrapper) {
-        String subSQL = "id in (select message_id from message_recipient where sending_mode = {0} and recipient = {1} %s)";
+        String subSQL = "id in (select message_id from message_recipient where send_mode = {0} and recipient = {1} %s)";
         List<Object> values = new ArrayList<>();
         values.add(MessageSendMode.SYSTEM.name());
         values.add(SecurityUtils.getCurrentAuthenticatedUserId().orElseThrow(() -> new ProblemDetailsException(SecurityErrorCode.AUTHENTICATION_REQUIRED)));
         String condition = "";
         if (CollectionUtils.isNotEmpty(getReadingStatuses())) {
             String params = IntStream.range(2, getReadingStatuses().size() + 2).mapToObj("{%d}"::formatted).collect(Collectors.joining(","));
-            condition = "and reading_status in (%s)".formatted(params);
+            condition = "and read_status in (%s)".formatted(params);
             values.addAll(getReadingStatuses());
         }
         wrapper.apply(subSQL.formatted(condition), values.toArray());
