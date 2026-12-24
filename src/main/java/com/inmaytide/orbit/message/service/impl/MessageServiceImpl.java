@@ -58,7 +58,7 @@ public class MessageServiceImpl implements MessageService {
     @Override
     public List<MessageDispatchDTO> findDispatchableMessages() {
         LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
-        String subSQL = "select message_id from message_recipient where (sending_status = {1} or (sending_status = {2} and failed_count < {3}))";
+        String subSQL = "select message_id from message_recipient where (sending_status = {0} or (sending_status = {1} and failed_count < {2}))";
         wrapper.apply(subSQL, SendStatus.PENDING, SendStatus.FAILURE, properties.getMaximumNumberOfExternalMessageResends());
         List<Message> messages = repository.selectList(wrapper);
         if (messages.isEmpty()) {
