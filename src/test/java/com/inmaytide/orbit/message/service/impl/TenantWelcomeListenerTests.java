@@ -12,6 +12,7 @@ import com.inmaytide.orbit.message.repository.MessageRecipientRepository;
 import com.inmaytide.orbit.message.repository.MessageRepository;
 import com.inmaytide.orbit.message.domain.MessageDispatchDTO;
 import com.inmaytide.orbit.message.service.RecipientService;
+import jakarta.mail.Multipart;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,8 @@ class TenantWelcomeListenerTests {
         recipient.setDeliveryAddress("admin@example.org");
         message.setRecipient(recipient);
         message.setTitle("Welcome");
-        message.setContent("A & B");
+        message.setBusiness("TENANT_WELCOME");
+        message.setContent("A & B。<test>");
         sender.send(java.util.List.of(message));
         var preparator = ArgumentCaptor.forClass(MimeMessagePreparator.class);
         verify(mail).send(preparator.capture());
@@ -44,6 +46,13 @@ class TenantWelcomeListenerTests {
         preparator.getValue().prepare(mime);
         assertThat(mime.getAllRecipients()[0].toString()).isEqualTo("admin@example.org");
         assertThat(mime.getSubject()).isEqualTo("Welcome");
+        var mixed = (Multipart) mime.getContent();
+        var related = (Multipart) mixed.getBodyPart(0).getContent();
+        var alternatives = (Multipart) related.getBodyPart(0).getContent();
+        assertThat(alternatives.getBodyPart(0).getContent()).isEqualTo(message.getContent());
+        assertThat(alternatives.getBodyPart(1).getContent().toString())
+                .contains("Welcome", "A &amp; B。</td>", "&lt;test&gt;", "width=\"100%\"")
+                .doesNotContain("<test>");
     }
 
     /** Verifies replay safety and the initial routing and visibility of all three channels. */

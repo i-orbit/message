@@ -27,6 +27,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.javamail.MimeMessagePreparator;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -117,7 +118,11 @@ public class MailMessageSender implements MessageSender {
                     helper.setFrom(senderAddress);
                 }
                 helper.setSubject(message.getTitle());
-                helper.setText(message.getContent(), false);
+                if ("TENANT_WELCOME".equals(message.getBusiness())) {
+                    helper.setText(message.getContent(), welcomeHtml(message.getTitle(), message.getContent()));
+                } else {
+                    helper.setText(message.getContent(), false);
+                }
                 return;
             }
             helper.setSubject(propertyService.getValue(message.getTenantId(), SystemPropertyKeys.SYSTEM_SHOW_NAME).orElse(StringUtils.EMPTY) + "-" + message.getTitle());
@@ -142,6 +147,44 @@ public class MailMessageSender implements MessageSender {
             }
             m.setContent(multipart);
         };
+    }
+
+    /** Returns an HTML alternative for the plain-text welcome title and shared message body. */
+    private static String welcomeHtml(String title, String content) {
+        String[] lines = content.split("(?<=。)|\\R");
+        StringBuilder rows = new StringBuilder();
+        for (String line : lines) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String style = rows.isEmpty()
+                    ? "padding:0 0 20px;color:#243651;font-size:16px"
+                    : "padding:14px 0;border-top:1px solid #e3eaf1;color:#374861;font-size:15px";
+            rows.append("<tr><td style=\"line-height:1.75;overflow-wrap:anywhere;word-break:break-word;")
+                    .append(style).append("\">").append(HtmlUtils.htmlEscape(line)).append("</td></tr>");
+        }
+        return """
+                <!doctype html>
+                <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+                <body style="margin:0;background:#f1f5f9;font-family:Arial,'PingFang SC','Microsoft YaHei',sans-serif">
+                <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#f1f5f9">
+                  <tr><td align="center" style="padding:32px 12px">
+                    <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#ffffff"
+                           style="max-width:580px;border-radius:16px">
+                      <tr><td bgcolor="#142947" style="padding:28px 6%%;border-radius:16px 16px 0 0">
+                        <div style="font-size:14px;font-weight:bold;letter-spacing:3px;color:#70e1d2">ORBIT</div>
+                        <h1 style="margin:14px 0 0;color:#ffffff;font-size:24px;line-height:1.4;overflow-wrap:anywhere">%s</h1>
+                      </td></tr>
+                      <tr><td style="padding:26px 6%% 14px">
+                        <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="table-layout:fixed">
+                          %s
+                        </table>
+                      </td></tr>
+                    </table>
+                  </td></tr>
+                </table>
+                </body></html>
+                """.formatted(HtmlUtils.htmlEscape(title), rows);
     }
 
 }
