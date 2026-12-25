@@ -1,6 +1,9 @@
 package com.inmaytide.orbit.message.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.inmaytide.orbit.framework.security.SecurityUtils;
+import com.inmaytide.orbit.framework.security.configuration.SecurityErrorCode;
 import com.inmaytide.orbit.framework.core.enums.MessageSendMode;
 import com.inmaytide.orbit.framework.core.exception.ProblemDetailsException;
 import com.inmaytide.orbit.message.configuration.ApplicationProperties;
@@ -32,6 +35,41 @@ public class RecipientServiceImpl implements RecipientService {
     private final ApplicationProperties properties;
 
     private final MessageRecipientRepository repository;
+
+    /** Returns the authenticated inbox owner or rejects anonymous access. */
+    private static String owner() {
+        return SecurityUtils.getCurrentAuthenticatedUserId()
+                .orElseThrow(() -> new ProblemDetailsException(SecurityErrorCode.AUTHENTICATION_REQUIRED));
+    }
+
+    @Override
+    public Map<String, ReadStatus> inboxStates(List<String> ids) {
+        if (ids.isEmpty()) return Map.of();
+        var query = new LambdaQueryWrapper<MessageRecipient>()
+                .select(MessageRecipient::getMessageId, MessageRecipient::getReadStatus)
+                .eq(MessageRecipient::getRecipient, owner())
+                .eq(MessageRecipient::getSendMode, MessageSendMode.SYSTEM)
+                .in(MessageRecipient::getMessageId, ids);
+        return repository.selectList(query).stream().collect(Collectors.toMap(
+                MessageRecipient::getMessageId, MessageRecipient::getReadStatus,
+                (a, b) -> a == ReadStatus.UNREAD ? a : b));
+    }
+
+    @Override
+    public int markInbox(List<String> ids, ReadStatus status) {
+        if (ids.isEmpty()) return 0;
+        var update = new LambdaUpdateWrapper<MessageRecipient>()
+                .eq(MessageRecipient::getRecipient, owner())
+                .eq(MessageRecipient::getSendMode, MessageSendMode.SYSTEM)
+                .in(MessageRecipient::getMessageId, ids)
+                .ne(MessageRecipient::getReadStatus, status)
+                .set(MessageRecipient::getReadStatus, status)
+                .set(MessageRecipient::getReadStatusTime, Instant.now());
+        SecurityUtils.getCurrentTenantId().ifPresentOrElse(
+                tenant -> update.apply("message_id IN (SELECT id FROM message WHERE deleted = 0 AND tenant_id = {0})", tenant),
+                () -> update.apply("message_id IN (SELECT id FROM message WHERE deleted = 0)"));
+        return repository.update(null, update);
+    }
 
     @Override
     @Transactional(rollbackFor = Throwable.class)

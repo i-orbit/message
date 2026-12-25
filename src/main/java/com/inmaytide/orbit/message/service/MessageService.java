@@ -14,6 +14,9 @@ import java.util.List;
  */
 public interface MessageService {
 
+    /** Returns the current inbox's unread message count across all dates. */
+    long unreadCount();
+
     void create(MessageCreateRequest message);
 
     /**

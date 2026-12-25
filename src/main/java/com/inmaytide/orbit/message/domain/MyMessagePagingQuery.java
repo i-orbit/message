@@ -35,13 +35,17 @@ public class MyMessagePagingQuery extends PageQuery {
     @Schema(title = "按创建时间查询-时间范围结束时间")
     private Instant end;
 
+    /** Exclusive upper bound for calendar ranges, independent of timestamp precision. */
+    private Instant before;
+
     @Schema(title = "消息业务类型", description = "业务编码, 多个逗号隔开")
     private String businesses;
 
     @Schema(title = "阅读状态")
     private String readingStatuses;
 
-    public List<String> getBusinesses() {
+    /** Returns the requested filter values as individual query parameters. */
+    private List<String> businessList() {
         if (StringUtils.isBlank(businesses)) {
             return Collections.emptyList();
         }
@@ -49,7 +53,8 @@ public class MyMessagePagingQuery extends PageQuery {
     }
 
 
-    public List<String> getReadingStatuses() {
+    /** Returns the requested filter values as individual query parameters. */
+    private List<String> readingStatusList() {
         if (StringUtils.isBlank(readingStatuses)) {
             return Collections.emptyList();
         }
@@ -60,8 +65,9 @@ public class MyMessagePagingQuery extends PageQuery {
         LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
         wrapper.and(StringUtils.isNotBlank(getKeywords()), w -> w.like(Message::getTitle, getKeywords()).or().like(Message::getContent, getKeywords()));
         wrapper.ge(getStart() != null, Message::getCreatedAt, getStart());
+        wrapper.lt(before != null, Message::getCreatedAt, before);
         wrapper.le(getEnd() != null, Message::getCreatedAt, getEnd());
-        wrapper.in(CollectionUtils.isNotEmpty(getBusinesses()), Message::getBusiness, getBusinesses());
+        wrapper.in(CollectionUtils.isNotEmpty(businessList()), Message::getBusiness, businessList());
         SecurityUtils.getCurrentTenantId().ifPresent(id -> wrapper.eq(Message::getTenantId, id));
         addSubQuery(wrapper);
         return wrapper;
@@ -73,10 +79,10 @@ public class MyMessagePagingQuery extends PageQuery {
         values.add(MessageSendMode.SYSTEM.name());
         values.add(SecurityUtils.getCurrentAuthenticatedUserId().orElseThrow(() -> new ProblemDetailsException(SecurityErrorCode.AUTHENTICATION_REQUIRED)));
         String condition = "";
-        if (CollectionUtils.isNotEmpty(getReadingStatuses())) {
-            String params = IntStream.range(2, getReadingStatuses().size() + 2).mapToObj("{%d}"::formatted).collect(Collectors.joining(","));
+        if (CollectionUtils.isNotEmpty(readingStatusList())) {
+            String params = IntStream.range(2, readingStatusList().size() + 2).mapToObj("{%d}"::formatted).collect(Collectors.joining(","));
             condition = "and read_status in (%s)".formatted(params);
-            values.addAll(getReadingStatuses());
+            values.addAll(readingStatusList());
         }
         wrapper.apply(subSQL.formatted(condition), values.toArray());
     }
