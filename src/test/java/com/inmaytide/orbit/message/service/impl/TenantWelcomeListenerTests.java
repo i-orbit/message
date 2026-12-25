@@ -31,9 +31,15 @@ class TenantWelcomeListenerTests {
     @Test
     void preparesWelcomeMail() throws Exception {
         var mail = mock(JavaMailSender.class);
-        var sender = new MailMessageSender(mail, null, mock(RecipientService.class), null, null);
+        var redis = mock(org.springframework.data.redis.core.StringRedisTemplate.class, RETURNS_DEEP_STUBS);
+        String key = "orbit:welcome:tenant:user:admin@example.org";
+        when(redis.opsForValue().get(key)).thenReturn(com.inmaytide.orbit.framework.core.utils.CodecUtils.encrypt("admin\nsecret<&>"));
+        var sender = new MailMessageSender(redis, mail, null, mock(RecipientService.class), null, null);
         var message = new MessageDispatchDTO();
         var recipient = new MessageRecipient();
+        message.setTenantId("tenant");
+        message.setId("tenant");
+        recipient.setRecipient("user");
         recipient.setDeliveryAddress("admin@example.org");
         message.setRecipient(recipient);
         message.setTitle("Welcome");
@@ -49,9 +55,11 @@ class TenantWelcomeListenerTests {
         var mixed = (Multipart) mime.getContent();
         var related = (Multipart) mixed.getBodyPart(0).getContent();
         var alternatives = (Multipart) related.getBodyPart(0).getContent();
-        assertThat(alternatives.getBodyPart(0).getContent()).isEqualTo(message.getContent());
+        verify(redis).delete(key);
+        assertThat(message.getContent()).isEqualTo("A & B。<test>");
+        assertThat(alternatives.getBodyPart(0).getContent().toString()).contains("admin", "secret<&>");
         assertThat(alternatives.getBodyPart(1).getContent().toString())
-                .contains("Welcome", "A &amp; B。</td>", "&lt;test&gt;", "width=\"100%\"")
+                .contains("admin", "secret&lt;&amp;&gt;", "Welcome", "A &amp; B。</td>", "&lt;test&gt;", "width=\"100%\"")
                 .doesNotContain("<test>");
     }
 

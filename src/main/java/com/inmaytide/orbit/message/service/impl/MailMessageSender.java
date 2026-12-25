@@ -49,6 +49,8 @@ public class MailMessageSender implements MessageSender {
     @Value("${spring.mail.username:}")
     private String senderAddress;
 
+    private final org.springframework.data.redis.core.StringRedisTemplate redis;
+
     private final JavaMailSender mailSender;
 
     private final UserService userService;
@@ -101,7 +103,25 @@ public class MailMessageSender implements MessageSender {
             return;
         }
         try {
-            mailSender.send(createMailMessage(message, targetEmail));
+            String key = "TENANT_WELCOME".equals(message.getBusiness())
+                    && targetEmail.equals(message.getRecipient().getDeliveryAddress())
+                    && message.getTenantId() != null && message.getTenantId().equals(message.getId())
+                    ? "orbit:welcome:" + message.getTenantId() + ":" + recipient + ":" + targetEmail : null;
+            String encrypted = key == null ? null : redis.opsForValue().get(key);
+            String content = message.getContent();
+            if (encrypted != null) {
+                String[] credentials = com.inmaytide.orbit.framework.core.utils.CodecUtils.decrypt(encrypted).split("\n", 2);
+                content += "\n登录账号：" + credentials[0] + "\n初始密码：" + credentials[1]
+                        + "\n首次登录时请设置新密码，请勿转发此邮件。";
+            }
+            mailSender.send(createMailMessage(message, targetEmail, content));
+            if (encrypted != null) {
+                try {
+                    redis.delete(key);
+                } catch (RuntimeException ignored) {
+                    log.warn("Welcome credentials will expire automatically for message {}", message.getId());
+                }
+            }
             onSendSuccess(message.getRecipient());
         } catch (Exception e) {
             log.error("邮件消息{id = {}}发送失败, Cause by: ", message.getId(), e);
@@ -109,7 +129,8 @@ public class MailMessageSender implements MessageSender {
         }
     }
 
-    private MimeMessagePreparator createMailMessage(MessageDispatchDTO message, String targetEmail) {
+    /** Builds the MIME preparator for a message, recipient and email-only body. */
+    private MimeMessagePreparator createMailMessage(MessageDispatchDTO message, String targetEmail, String content) {
         return m -> {
             MimeMessageHelper helper = new MimeMessageHelper(m, true, StandardCharsets.UTF_8.name());
             helper.setTo(targetEmail);
@@ -119,7 +140,7 @@ public class MailMessageSender implements MessageSender {
                 }
                 helper.setSubject(message.getTitle());
                 if ("TENANT_WELCOME".equals(message.getBusiness())) {
-                    helper.setText(message.getContent(), welcomeHtml(message.getTitle(), message.getContent()));
+                    helper.setText(content, welcomeHtml(message.getTitle(), content));
                 } else {
                     helper.setText(message.getContent(), false);
                 }
