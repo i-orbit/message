@@ -3,6 +3,7 @@ package com.inmaytide.orbit.message.configuration;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import com.inmaytide.orbit.framework.core.exception.ErrorCodeDescriptor;
 
 /**
  * @author inmaytide
@@ -10,7 +11,7 @@ import org.springframework.http.HttpStatus;
  */
 @Getter
 @RequiredArgsConstructor
-public enum ErrorCode implements com.inmaytide.orbit.framework.core.exception.ErrorCode {
+public enum ErrorCode implements ErrorCodeDescriptor {
 
     MESSAGE_RECIPIENTS_NOT_EMPTY(HttpStatus.BAD_REQUEST, "message_recipients_not_empty", "消息接收列表不能为空"),
 

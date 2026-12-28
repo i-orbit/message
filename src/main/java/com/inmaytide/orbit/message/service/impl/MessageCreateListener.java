@@ -55,7 +55,7 @@ public class MessageCreateListener {
      */
     private static MessageRecipient recipient(MessageCreateEvent.Recipient target) {
         MessageRecipient recipient = new MessageRecipient();
-        recipient.setRecipient(target.userId());
+        recipient.setRecipient(target.recipient());
         recipient.setSendMode(target.sendMode());
         recipient.setDeliveryAddress(target.deliveryAddress());
         return recipient;
