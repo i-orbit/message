@@ -19,9 +19,4 @@ public class MessageCreateRequest extends Message {
 
     private List<MessageRecipient> recipients;
 
-    public MessageCreateRequest(Message message, List<MessageRecipient> recipients) {
-        BeanUtils.copyProperties(message, this);
-        this.recipients = recipients;
-    }
-
 }

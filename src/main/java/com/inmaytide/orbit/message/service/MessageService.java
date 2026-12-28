@@ -14,14 +14,12 @@ import java.util.List;
  */
 public interface MessageService {
 
-    /** Returns the current inbox's unread message count across all dates. */
+    String RESOURCE_TYPE = "Message";
+    
     long unreadCount();
 
     void create(MessageCreateRequest message);
 
-    /**
-     * 查询指定消息发送类型的需要发送的消息列表
-     */
     List<MessageDispatchDTO> findDispatchableMessages();
 
     PageResult<Message> pagination(MyMessagePagingQuery query);

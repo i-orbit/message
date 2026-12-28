@@ -1,12 +1,14 @@
 package com.inmaytide.orbit.message.service.impl;
 
-import com.inmaytide.orbit.framework.core.domain.dto.TenantWelcome;
+import com.inmaytide.orbit.framework.core.domain.dto.MessageCreateEvent;
 import com.inmaytide.orbit.framework.core.enums.MessageSendMode;
 import com.inmaytide.orbit.message.configuration.ApplicationProperties;
 import com.inmaytide.orbit.message.configuration.ErrorCode;
 import com.inmaytide.orbit.message.constants.ReadStatus;
 import com.inmaytide.orbit.message.constants.SendStatus;
 import com.inmaytide.orbit.message.domain.Message;
+import com.inmaytide.orbit.message.domain.MessageCreateRequest;
+import com.inmaytide.orbit.message.service.MessageService;
 import com.inmaytide.orbit.message.domain.MessageRecipient;
 import com.inmaytide.orbit.message.repository.MessageRecipientRepository;
 import com.inmaytide.orbit.message.repository.MessageRepository;
@@ -25,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-class TenantWelcomeListenerTests {
+class MessageCreateListenerTests {
 
     /** Checks that the snapshot address is used without a user lookup or HTML interpretation. */
     @Test
@@ -63,25 +65,63 @@ class TenantWelcomeListenerTests {
                 .doesNotContain("<test>");
     }
 
+    /** Verifies independent system messages in the same tenant without external addresses. */
+    @Test
+    void createsIndependentInboxMessages() {
+        var messages = mock(MessageService.class);
+        var listener = new MessageCreateListener(new ObjectMapper(), mock(MessageRepository.class), messages);
+        String payload = """
+                {"id":"%s","tenantId":"tenant","business":"NOTICE","title":"Notice","content":"Details",
+                 "recipients":[{"userId":"reader","sendMode":"SYSTEM"}]}
+                """;
+        listener.consume(payload.formatted("first"));
+        listener.consume(payload.formatted("second"));
+        var requests = ArgumentCaptor.forClass(MessageCreateRequest.class);
+        verify(messages, times(2)).create(requests.capture());
+        assertThat(requests.getAllValues()).extracting(Message::getId).containsExactly("first", "second");
+        assertThat(requests.getValue().getRecipients()).singleElement()
+                .extracting(MessageRecipient::getSendMode).isEqualTo(MessageSendMode.SYSTEM);
+    }
+
+    /** Rejects duplicate targets before writing any message or delivery rows. */
+    @Test
+    void rejectsDuplicateTargets() {
+        var messages = mock(MessageService.class);
+        var listener = new MessageCreateListener(new ObjectMapper(), mock(MessageRepository.class), messages);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> listener.consume("""
+                {"id":"one","tenantId":"tenant","business":"NOTICE","title":"Notice","content":"Details",
+                 "recipients":[{"userId":"reader","sendMode":"SYSTEM"},{"userId":"reader","sendMode":"SYSTEM"}]}
+                """)).isInstanceOf(tools.jackson.core.JacksonException.class);
+        verifyNoInteractions(messages);
+    }
+
     /** Verifies replay safety and the initial routing and visibility of all three channels. */
     @Test
-    void deliversOneWelcomePerTenant() {
+    void deliversEachMessageOnce() {
         var mapper = new ObjectMapper();
         var repository = mock(MessageRepository.class);
         var recipients = mock(MessageRecipientRepository.class);
         var properties = new ApplicationProperties();
         var service = new MessageServiceImpl(repository, properties, new RecipientServiceImpl(properties, recipients));
-        var listener = new TenantWelcomeListener(mapper, repository, service);
-        var payload = mapper.writeValueAsString(new TenantWelcome("tenant", "user", "admin@example.org",
-                "+12025550123", "Welcome", "Details"));
-        when(repository.countProcessed("tenant")).thenReturn(0, 1);
+        var listener = new MessageCreateListener(mapper, repository, service);
+        var payload = mapper.writeValueAsString(new MessageCreateEvent("event", "tenant", "ORDER_READY",
+                "Ready", "Details", "/orders", java.util.List.of(
+                new MessageCreateEvent.Recipient("user", MessageSendMode.SYSTEM, null),
+                new MessageCreateEvent.Recipient("other", MessageSendMode.EMAIL, "admin@example.org"),
+                new MessageCreateEvent.Recipient("user", MessageSendMode.SMS, "+12025550123"))));
+        when(repository.countProcessed("event")).thenReturn(0, 1);
         listener.consume(payload);
         listener.consume(payload);
-        verify(repository).insert(any(Message.class));
+        var stored = ArgumentCaptor.forClass(Message.class);
+        verify(repository).insert(stored.capture());
+        assertThat(stored.getValue().getBusiness()).isEqualTo("ORDER_READY");
+        assertThat(stored.getValue().getTenantId()).isEqualTo("tenant");
+        assertThat(stored.getValue().getUrl()).isEqualTo("/orders");
         var captor = ArgumentCaptor.forClass(MessageRecipient.class);
         verify(recipients, times(3)).insert(captor.capture());
         var rows = captor.getAllValues();
-        assertThat(rows).allMatch(r -> "user".equals(r.getRecipient()) && "tenant".equals(r.getMessageId()));
+        assertThat(rows).allMatch(r -> "event".equals(r.getMessageId()));
+        assertThat(rows).extracting(MessageRecipient::getRecipient).containsExactly("user", "other", "user");
         assertThat(rows).extracting(MessageRecipient::getSendMode)
                 .containsExactly(MessageSendMode.SYSTEM, MessageSendMode.EMAIL, MessageSendMode.SMS);
         assertThat(rows).extracting(MessageRecipient::getSendStatus)

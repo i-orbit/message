@@ -51,8 +51,7 @@ public class MessageServiceImpl implements MessageService {
 
     @Override
     public PageResult<Message> pagination(MyMessagePagingQuery query) {
-        var page = repository.selectPage(query.<Message>toPage(),
-                query.toWrapper().orderByDesc(Message::getCreatedAt, Message::getId));
+        var page = repository.selectPage(query.<Message>toPage(), query.toWrapper().orderByDesc(Message::getCreatedAt, Message::getId));
         var states = recipientService.inboxStates(page.getRecords().stream().map(Message::getId).toList());
         page.getRecords().forEach(item -> item.setReadStatus(states.get(item.getId())));
         return PageResult.<Message>withQuery(query).total(page.getTotal()).elements(page.getRecords()).build();

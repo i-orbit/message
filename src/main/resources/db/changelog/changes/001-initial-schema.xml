@@ -40,7 +40,7 @@
             <column name="message_id" type="varchar(32)">
                 <constraints nullable="false"/>
             </column>
-            <column name="recipient" type="bigint">
+            <column name="recipient" type="varchar(32)">
                 <constraints nullable="false"/>
             </column>
             <column name="send_mode" type="varchar(16)">
@@ -58,6 +58,7 @@
                 <constraints nullable="false"/>
             </column>
             <column name="failure_reason" type="text"/>
+            <column name="delivery_address" type="varchar(128)"/>
         </createTable>
         <createIndex tableName="message_recipient" indexName="idx_message_recipient_message">
             <column name="message_id"/>
