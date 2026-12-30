@@ -41,15 +41,21 @@ public class MyMessagePagingQuery extends PageQuery {
     @Schema(title = "消息业务类型", description = "业务编码, 多个逗号隔开")
     private String businesses;
 
+    private String messageTypes;
+    private String businessType;
+    private String businessId;
+    private String source;
+
     @Schema(title = "阅读状态")
     private String readingStatuses;
 
     /** Returns the requested filter values as individual query parameters. */
     private List<String> businessList() {
-        if (StringUtils.isBlank(businesses)) {
+        String types = StringUtils.defaultIfBlank(messageTypes, businesses);
+        if (StringUtils.isBlank(types)) {
             return Collections.emptyList();
         }
-        return MoreStrings.splitByCommas(businesses);
+        return MoreStrings.splitByCommas(types);
     }
 
 
@@ -67,7 +73,10 @@ public class MyMessagePagingQuery extends PageQuery {
         wrapper.ge(getStart() != null, Message::getCreatedAt, getStart());
         wrapper.lt(before != null, Message::getCreatedAt, before);
         wrapper.le(getEnd() != null, Message::getCreatedAt, getEnd());
-        wrapper.in(CollectionUtils.isNotEmpty(businessList()), Message::getBusiness, businessList());
+        wrapper.eq(StringUtils.isNotBlank(businessType), Message::getBusinessType, businessType);
+        wrapper.eq(StringUtils.isNotBlank(businessId), Message::getBusinessId, businessId);
+        wrapper.eq(StringUtils.isNotBlank(source), Message::getSource, source);
+        wrapper.in(CollectionUtils.isNotEmpty(businessList()), Message::getMessageType, businessList());
         SecurityUtils.getCurrentTenantId().ifPresent(id -> wrapper.eq(Message::getTenantId, id));
         addSubQuery(wrapper);
         return wrapper;

@@ -14,7 +14,6 @@ import java.util.List;
  */
 public interface MessageService {
 
-    String RESOURCE_TYPE = "Message";
     
     long unreadCount();
 

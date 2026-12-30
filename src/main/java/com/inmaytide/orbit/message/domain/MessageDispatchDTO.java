@@ -19,7 +19,7 @@ public class MessageDispatchDTO {
 
     private String content;
 
-    private String business;
+    private String messageType;
 
     private String url;
 

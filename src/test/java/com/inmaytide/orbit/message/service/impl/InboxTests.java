@@ -60,12 +60,14 @@ class InboxTests {
         query.setStart(Instant.parse("2026-12-24T16:00:00Z"));
         query.setBefore(Instant.parse("2026-12-25T16:00:00Z"));
         query.setReadingStatuses("UNREAD");
+        query.setBusinessType("TENANT");
+        query.setMessageTypes("TENANT_WELCOME");
         try (var security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getCurrentAuthenticatedUserId).thenReturn(Optional.of("owner"));
             security.when(SecurityUtils::getCurrentTenantId).thenReturn(Optional.of("tenant"));
             var wrapper = query.toWrapper();
-            assertThat(wrapper.getSqlSegment()).contains("created_at >=", "created_at <", "read_status in", "tenant_id =");
-            assertThat(wrapper.getParamNameValuePairs().values()).contains("owner", "tenant", "SYSTEM", "UNREAD",
+            assertThat(wrapper.getSqlSegment()).contains("created_at >=", "created_at <", "read_status in", "tenant_id =", "business_type =", "business IN");
+            assertThat(wrapper.getParamNameValuePairs().values()).contains("owner", "tenant", "SYSTEM", "UNREAD", "TENANT", "TENANT_WELCOME",
                     query.getStart(), query.getBefore());
         }
     }

@@ -103,7 +103,7 @@ public class MailMessageSender implements MessageSender {
             return;
         }
         try {
-            String key = "TENANT_WELCOME".equals(message.getBusiness())
+            String key = "TENANT_WELCOME".equals(message.getMessageType())
                     && targetEmail.equals(message.getRecipient().getDeliveryAddress())
                     && message.getTenantId() != null && message.getTenantId().equals(message.getId())
                     ? "orbit:welcome:" + message.getTenantId() + ":" + recipient + ":" + targetEmail : null;
@@ -139,7 +139,7 @@ public class MailMessageSender implements MessageSender {
                     helper.setFrom(senderAddress);
                 }
                 helper.setSubject(message.getTitle());
-                if ("TENANT_WELCOME".equals(message.getBusiness())) {
+                if ("TENANT_WELCOME".equals(message.getMessageType())) {
                     helper.setText(content, welcomeHtml(message.getTitle(), content));
                 } else {
                     helper.setText(message.getContent(), false);

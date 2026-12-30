@@ -45,7 +45,7 @@ class MessageCreateListenerTests {
         recipient.setDeliveryAddress("admin@example.org");
         message.setRecipient(recipient);
         message.setTitle("Welcome");
-        message.setBusiness("TENANT_WELCOME");
+        message.setMessageType("TENANT_WELCOME");
         message.setContent("A & B。<test>");
         sender.send(java.util.List.of(message));
         var preparator = ArgumentCaptor.forClass(MimeMessagePreparator.class);
@@ -79,6 +79,8 @@ class MessageCreateListenerTests {
         var requests = ArgumentCaptor.forClass(MessageCreateRequest.class);
         verify(messages, times(2)).create(requests.capture());
         assertThat(requests.getAllValues()).extracting(Message::getId).containsExactly("first", "second");
+        assertThat(requests.getValue().getMessageType()).isEqualTo("NOTICE");
+        assertThat(requests.getValue().getRecipients().getFirst().getRecipient()).isEqualTo("reader");
         assertThat(requests.getValue().getRecipients()).singleElement()
                 .extracting(MessageRecipient::getSendMode).isEqualTo(MessageSendMode.SYSTEM);
     }
@@ -104,7 +106,7 @@ class MessageCreateListenerTests {
         var properties = new ApplicationProperties();
         var service = new MessageServiceImpl(repository, properties, new RecipientServiceImpl(properties, recipients));
         var listener = new MessageCreateListener(mapper, repository, service);
-        var payload = mapper.writeValueAsString(new MessageCreateEvent("event", "tenant", "ORDER_READY",
+        var payload = mapper.writeValueAsString(new MessageCreateEvent("event", "tenant", "ORDER_READY", "iam", "TENANT_ORDER", "order-1",
                 "Ready", "Details", "/orders", java.util.List.of(
                 new MessageCreateEvent.Recipient("user", MessageSendMode.SYSTEM, null),
                 new MessageCreateEvent.Recipient("other", MessageSendMode.EMAIL, "admin@example.org"),
@@ -114,7 +116,10 @@ class MessageCreateListenerTests {
         listener.consume(payload);
         var stored = ArgumentCaptor.forClass(Message.class);
         verify(repository).insert(stored.capture());
-        assertThat(stored.getValue().getBusiness()).isEqualTo("ORDER_READY");
+        assertThat(stored.getValue().getSource()).isEqualTo("iam");
+        assertThat(stored.getValue().getBusinessType()).isEqualTo("TENANT_ORDER");
+        assertThat(stored.getValue().getBusinessId()).isEqualTo("order-1");
+        assertThat(stored.getValue().getMessageType()).isEqualTo("ORDER_READY");
         assertThat(stored.getValue().getTenantId()).isEqualTo("tenant");
         assertThat(stored.getValue().getUrl()).isEqualTo("/orders");
         var captor = ArgumentCaptor.forClass(MessageRecipient.class);

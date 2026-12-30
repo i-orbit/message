@@ -27,7 +27,14 @@ public class Message extends TombstoneEntity {
 
     private String content;
 
-    private String business;
+    @TableField("business")
+    private String messageType;
+
+    private String source;
+
+    private String businessType;
+
+    private String businessId;
 
     private String url;
 

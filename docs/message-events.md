@@ -6,14 +6,17 @@ Publish a JSON string to `orbit.message.create` using the globally unique messag
 {
   "id": "01a2a76ec2127e0a88c9de152e512473",
   "tenantId": "tenant-1",
-  "business": "ORDER_READY",
+  "messageType": "ORDER_READY",
+  "source": "iam",
+  "businessType": "TENANT_ORDER",
+  "businessId": "order-42",
   "title": "Order ready",
   "content": "Your order is ready for collection.",
   "url": "/orders",
   "recipients": [
-    {"userId": "user-1", "sendMode": "SYSTEM"},
-    {"userId": "user-2", "sendMode": "SYSTEM"},
-    {"userId": "user-1", "sendMode": "EMAIL", "deliveryAddress": "user@example.org"}
+    {"recipient": "user-1", "sendMode": "SYSTEM"},
+    {"recipient": "user-2", "sendMode": "SYSTEM"},
+    {"recipient": "user-1", "sendMode": "EMAIL", "deliveryAddress": "user@example.org"}
   ]
 }
 ```
@@ -28,6 +31,8 @@ producer.send(MessageCreateEvent.TOPIC, event.id(), mapper.writeValueAsString(ev
 - Supply one target per user and channel. SYSTEM creates an unread inbox item. EMAIL and SMS create independent pending deliveries. SMS requires an installed sender.
 - Omit deliveryAddress for SYSTEM. External addresses are optional snapshots of up to 128 characters. Keep credentials out of Kafka and the shared body.
 - The consumer retries transient database failures. Invalid JSON and invalid envelopes are non-retryable. Monitor consumer errors and correct invalid events before resubmitting.
+
+Use `messageType` for template selection. Standalone notifications may omit the business reference and URL. For linked notifications, supply the publishing service, dictionary code and object ID together. Consumers accept legacy `business` and `userId` fields.
 
 ## Migration
 

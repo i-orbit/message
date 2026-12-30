@@ -85,7 +85,7 @@ public class MessageServiceImpl implements MessageService {
                 dispatch.setTenantId(message.getTenantId());
                 dispatch.setTitle(message.getTitle());
                 dispatch.setContent(message.getContent());
-                dispatch.setBusiness(message.getBusiness());
+                dispatch.setMessageType(message.getMessageType());
                 dispatch.setUrl(message.getUrl());
                 dispatch.setAttachments(message.getAttachments());
                 dispatch.setRecipient(x);

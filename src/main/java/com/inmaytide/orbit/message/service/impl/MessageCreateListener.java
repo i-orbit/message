@@ -44,7 +44,10 @@ public class MessageCreateListener {
         message.setTenantId(event.tenantId());
         message.setTitle(event.title());
         message.setContent(event.content());
-        message.setBusiness(event.business());
+        message.setMessageType(event.messageType());
+        message.setSource(event.source());
+        message.setBusinessType(event.businessType());
+        message.setBusinessId(event.businessId());
         message.setUrl(event.url());
         message.setRecipients(event.recipients().stream().map(MessageCreateListener::recipient).toList());
         messages.create(message);

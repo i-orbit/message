@@ -1,5 +1,6 @@
 package com.inmaytide.orbit.message.controller;
 
+import com.inmaytide.orbit.message.MessageBusinessType;
 import com.inmaytide.orbit.framework.core.domain.dto.PageResult;
 import com.inmaytide.orbit.framework.log.OperationType;
 import com.inmaytide.orbit.framework.log.annotation.OperationLog;
@@ -56,14 +57,14 @@ public class MessageController {
      */
     @PutMapping("read-status")
     @Operation(summary = "批量修改指定消息阅读状态")
-    @OperationLog(operationType = OperationType.UPDATE, resourceType = MessageService.RESOURCE_TYPE)
+    @OperationLog(operationType = OperationType.UPDATE, businessType = MessageBusinessType.Codes.MESSAGE)
     public AffectedResult updateReadStatus(@Valid @RequestBody ReadRequest request) {
         return AffectedResult.of(recipients.markInbox(request.ids(), request.status()));
     }
 
     @GetMapping
     @Operation(summary = "分页查询我的系统消息")
-    @OperationLog(operationType = OperationType.QUERY, resourceType = MessageService.RESOURCE_TYPE)
+    @OperationLog(operationType = OperationType.QUERY, businessType = MessageBusinessType.Codes.MESSAGE)
     public PageResult<Message> pagination(@ModelAttribute MyMessagePagingQuery query) {
         return service.pagination(query);
     }
